@@ -1,27 +1,20 @@
-name: Build Mini OS for HG680P (Amlogic S905X) + boot.img
+name: Build Mini OS for HG680P (Amlogic S905X)
 
 # Build dari aadeandei-lgtm/mini-os-mobile untuk STB FiberHome HG680P (S905X/GXL):
 #   - os-init aarch64-unknown-linux-musl
-#   - initramfs Mini OS + device.toml HG680P
-#   - boot.img (header v0, page 2048) berisi kernel amlogic GXL dari release
-# Hasil hanya artefak; flashing ke box manual (SD card / U-Boot).
+#   - initramfs Mini OS (os-init + device.toml HG680P)
 #
-# Kernel amlogic diambil dari release `kernel-amlogic-gxl-<versi>` di repo ini
-# (Image amlogic + appended dtb meson-gxl-s905x-p212), dibangun dari
-# postmarketos-amlogic 6.12 (lihat artifact pmOS HG680P).
+# Cara pakai di HG680P: initramfs ini MENGGANTIKAN /initramfs di partisi boot
+# (FAT) image pmOS MicroSD. Kernel + extlinux.conf tetap milik pmOS amlogic.
+# Tidak ada boot.img Android: U-Boot HG680P memakai extlinux/uImage, bukan fastboot.
 
 on:
   workflow_dispatch:
-    inputs:
-      kernel_tag:
-        description: "Release tag asset kernel amlogic GXL"
-        required: true
-        default: "kernel-amlogic-gxl-2027.01"
 
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -46,7 +39,7 @@ jobs:
             cargo build --release -j 4 --target aarch64-unknown-linux-musl -p os-init
           ls -la target/aarch64-unknown-linux-musl/release/os-init
 
-      - name: Pack initramfs + boot.img (HG680P)
+      - name: Pack Mini OS initramfs (HG680P)
         run: |
           set -e
           cd 04-mini-os
@@ -56,29 +49,23 @@ jobs:
           cp "$INIT" "$STAGE/init"
           cp ../01-ports-target/devices/fiberhome-hg680p/device.toml "$STAGE/etc/device.toml"
           python3 tools/pack-initramfs.py "$STAGE" "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
+          ls -la "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
 
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/kernel-Image" \
-            "https://github.com/aadeandei-lgtm/mini-os-mobile/releases/download/${{ inputs.kernel_tag }}/kernel-Image.gz-dtb"
-          stat -c '%s bytes kernel' "$RUNNER_TEMP/kernel-Image"
-
-          cat > "$RUNNER_TEMP/meta-hg.json" <<'EOF'
-          {
-            "header_version": 0,
-            "os_version": 0,
-            "page_size": 2048,
-            "kernel_addr": "0x01080000",
-            "ramdisk_addr": "0x13000000",
-            "second_addr": "0x13000000",
-            "tags_addr": "0x00000100",
-            "name": "",
-            "cmdline": "console=ttyAML0,115200n8 no_console_suspend plymouth.enable=0",
-            "extra_cmdline": ""
-          }
+      - name: Tulis catatan pemasangan
+        run: |
+          cat > "$RUNNER_TEMP/HG680P-MINIOS.txt" <<'EOF'
+          Mini OS initramfs untuk HG680P (Amlogic S905X)
+          ==============================================
+          1. Pakai image pmOS HG680P di MicroSD (partisi boot FAT, label pmOS_boot).
+          2. Ganti file /initramfs di partisi boot dengan initramfs-hg680p.cpio.gz:
+               sudo mount /dev/sdX1 /mnt          # partisi FAT pmOS_boot
+               sudo cp initramfs-hg680p.cpio.gz /mnt/initramfs
+               sudo sync && sudo umount /mnt
+          3. Colok ke HG680P, nyalakan. U-Boot -> kernel pmOS amlogic -> Mini OS /init.
+          4. Kembali ke pmOS: ganti /initramfs dengan file asli (backup dulu!).
+          Catatan: console serial ttyAML0 115200; HDMI output dari os-init.
           EOF
-          python3 ../01-ports-target/tools/bootimg_tool.py pack \
-            "$RUNNER_TEMP/meta-hg.json" "$RUNNER_TEMP/kernel-Image" \
-            "$RUNNER_TEMP/initramfs-hg680p.cpio.gz" "$RUNNER_TEMP/boot-hg680p.img"
-          ls -la "$RUNNER_TEMP/boot-hg680p.img"
+          cat "$RUNNER_TEMP/HG680P-MINIOS.txt"
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4
@@ -87,6 +74,6 @@ jobs:
           path: |
             04-mini-os/target/aarch64-unknown-linux-musl/release/os-init
             ${{ runner.temp }}/initramfs-hg680p.cpio.gz
-            ${{ runner.temp }}/boot-hg680p.img
+            ${{ runner.temp }}/HG680P-MINIOS.txt
           if-no-files-found: warn
           retention-days: 14
