@@ -43,13 +43,9 @@ jobs:
           set -e
           # config kernel GXL kita (dari artifact pmOS HG680P) sudah tersimpan di repo mido-minios
           # sebagai docs/kernel-amlogic-gxl.config; sesuaikan:
-          if [ -f docs/kernel-amlogic-gxl.config ]; then
-            cp docs/kernel-amlogic-gxl.config "$RUNNER_TEMP/k/config-gxl"
-          else
-            curl -fsSL -o "$RUNNER_TEMP/k/config-gxl" \
-              "https://raw.githubusercontent.com/aadeandei-lgtm/mido-minios/main/hg680p-kconfig.txt" || {
-                echo "::error::config kernel GXL tidak ditemukan"; exit 1; }
-          fi
+          curl -fsSL -o "$RUNNER_TEMP/k/config-gxl" \
+            "https://raw.githubusercontent.com/aadeandei-lgtm/mini-os-mobile/main/01-ports-target/platforms/amlogic-gxl/kernel/config" || {
+              echo "::error::config kernel GXL tidak ditemukan"; exit 1; }
           sed -i -e 's/^CONFIG_DRM_MESON=m/CONFIG_DRM_MESON=y/' \
                  -e 's/^CONFIG_DRM_MESON_DW_HDMI=m/CONFIG_DRM_MESON_DW_HDMI=y/' \
                  -e 's/^CONFIG_DRM_MESON_DW_MIPI_DSI=m/CONFIG_DRM_MESON_DW_MIPI_DSI=y/' \
