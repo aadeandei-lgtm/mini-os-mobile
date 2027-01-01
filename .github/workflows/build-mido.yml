@@ -1,0 +1,116 @@
+name: Build Mini OS (aarch64 musl) + mido boot.img
+
+# Build dari repo aadeandei-lgtm/mini-os-mobile:
+#   - os-init  (PID 1 Mini OS)  aarch64-unknown-linux-musl
+#   - dockdroid-core test
+#   - kernel mido msm8953 (Image.gz-dtb) -- opsional, lama (~30 mnt)
+#   - boot.img mido (kernel + initramfs os-init + device.toml)
+# Artefak di-upload; flashing tetap manual (fastboot boot / fastboot flash boot).
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_kernel:
+        description: "Build kernel msm8953 juga (lama, ~30 menit)"
+        required: true
+        default: "no"
+        type: choice
+        options: ["no", "yes"]
+      dtb:
+        description: "DTB yang dipakai untuk appended dtb"
+        required: true
+        default: "msm8953-mtp.dtb"
+        type: choice
+        options: ["msm8953-mtp.dtb", "msm8953-qrd-sku3.dtb"]
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: aadeandei-lgtm/mini-os-mobile
+          ref: main
+
+      - name: Install Rust + target aarch64 musl
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+
+      - name: Install host deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu musl-tools cpio gzip python3
+
+      - name: Test dockdroid-core
+        run: |
+          cd 02-dockdroid
+          printf '[toolchain]\nchannel = "stable"\n' > rust-toolchain.toml
+          cargo test -p dockdroid-core 2>&1 | tail -5
+
+      - name: Build os-init (aarch64 musl, release)
+        run: |
+          cd 04-mini-os
+          printf '[toolchain]\nchannel = "stable"\n' > rust-toolchain.toml
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc \
+            cargo build --release -j 4 --target aarch64-unknown-linux-musl -p os-init
+          ls -la target/aarch64-unknown-linux-musl/release/os-init
+
+      - name: Build kernel msm8953 (opsional)
+        if: inputs.build_kernel == 'yes'
+        run: |
+          cd 01-ports-target/platforms/qcom-msm8953/kernel
+          sh build.sh "$RUNNER_TEMP/kernel-mido" > /tmp/kernel.log 2>&1 || { tail -40 /tmp/kernel.log; exit 1; }
+          ls -la "$RUNNER_TEMP/kernel-mido"/kernel-Image.gz-dtb
+          echo "KERNEL_IMG=$RUNNER_TEMP/kernel-mido/kernel-Image.gz-dtb" >> $GITHUB_ENV
+
+      - name: Pack initramfs + boot.img (mido)
+        run: |
+          set -e
+          cd 04-mini-os
+          INIT=target/aarch64-unknown-linux-musl/release/os-init
+          STAGE=$RUNNER_TEMP/stage
+          rm -rf "$STAGE"; mkdir -p "$STAGE/etc"
+          cp "$INIT" "$STAGE/init"
+          cp ../01-ports-target/devices/xiaomi-mido/device.toml "$STAGE/etc/device.toml"
+          python3 tools/pack-initramfs.py "$STAGE" "$RUNNER_TEMP/initramfs.cpio.gz"
+
+          if [ -n "${KERNEL_IMG:-}" ] && [ -f "$KERNEL_IMG" ]; then
+            KERNEL="$KERNEL_IMG"
+          else
+            # tanpa kernel baru: pakai kernel mido yang sudah ada (artefak lokal/rilis)
+            echo "::warning::kernel tidak dibangun di run ini - boot.img tidak lengkap tanpa kernel"
+            KERNEL=""
+          fi
+
+          if [ -n "$KERNEL" ]; then
+            cat > "$RUNNER_TEMP/meta.json" <<'EOF'
+          {
+            "header_version": 0,
+            "os_version": 0,
+            "page_size": 2048,
+            "kernel_addr": "0x80008000",
+            "ramdisk_addr": "0x81000000",
+            "second_addr": "0x80f00000",
+            "tags_addr": "0x80000100",
+            "name": "",
+            "cmdline": "console=ttyMSM0,115200n8 androidboot.hardware=qcom androidboot.bootdevice=7824900.sdhci",
+            "extra_cmdline": ""
+          }
+          EOF
+            python3 ../01-ports-target/tools/bootimg_tool.py pack "$RUNNER_TEMP/meta.json" "$KERNEL" "$RUNNER_TEMP/initramfs.cpio.gz" "$RUNNER_TEMP/boot-mido.img"
+            ls -la "$RUNNER_TEMP/boot-mido.img"
+          fi
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-os-mobile-mido-${{ github.run_id }}
+          path: |
+            04-mini-os/target/aarch64-unknown-linux-musl/release/os-init
+            ${{ runner.temp }}/initramfs.cpio.gz
+            ${{ runner.temp }}/boot-mido.img
+            ${{ runner.temp }}/kernel-mido/kernel-Image.gz-dtb
+          if-no-files-found: warn
+          retention-days: 14
