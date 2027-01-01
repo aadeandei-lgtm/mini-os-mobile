@@ -1,0 +1,13 @@
+# pilih sumber kernel mido (LineageOS msm8953) + pin commit
+. https://github.com/LineageOS/android_kernel_xiaomi_msm8953.git lineage-21 -
+# (opsional) tambahan vendor blobs/techpack bila dipakai
+# techpack/audio https://github.com/... <commit> -
+
+# Catatan:
+# - defconfig mido: arch/arm64/configs/msm8953_defconfig
+#   (CONFIG_ARCH_MSM8953=y, CONFIG_ASHMEM=y, CONFIG_ANDROID_BINDER_IPC=y, CONFIG_ZRAM=y)
+# - Fragment yang masih perlu ditambah (belum ada di defconfig):
+#   CONFIG_ANDROID_BINDERFS=y  CONFIG_PSI=y  CONFIG_MEMCG=y  CONFIG_CGROUPS=y
+#   CONFIG_MEMFD_CREATE=y     CONFIG_USER_NS=y
+#   -> lihat ../../../pmos/kernel-fragment.config
+# - DTB: arch/arm64/boot/dts/qcom/msm8953-*.dts (mido memakai appended DTB Image.gz-dtb)

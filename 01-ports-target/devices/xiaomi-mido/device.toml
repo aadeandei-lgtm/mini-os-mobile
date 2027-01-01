@@ -6,7 +6,7 @@
 
 # --- Pengenal ---
 name = "Xiaomi Redmi Note 4X"
-compatible = "TODO"                  # adb shell cat /proc/device-tree/compatible
+compatible = "xiaomi,mido-s8850 qcom,msm8953"  # dari kernel mido/LineageOS; verifikasi /proc/device-tree/compatible di HP
 usb_serial = "rustos-mido"
 
 # --- Layar & GPU ---

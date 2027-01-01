@@ -1,15 +1,15 @@
 {
-  "_note": "SKELETON mido -- isi dari header boot.img STOCK Redmi Note 4X (jangan ditebak).",
-  "header_version": "TODO",
-  "page_size": "TODO",
-  "base": "TODO",
-  "kernel_offset": "TODO",
-  "ramdisk_offset": "TODO",
-  "second_offset": "TODO",
-  "tags_offset": "TODO",
+  "_note": "Dari source LineageOS mido (device/xiaomi/msm8953-common BoardConfigCommon.mk, lineage-16.0/21). Nilai kernel/ramdisk size diisi saat boot.img stock dibaca.",
+  "header_version": 0,
+  "page_size": 2048,
+  "base": "0x80000000",
+  "kernel_offset": "0x00008000",
+  "ramdisk_offset": "0x01000000",
+  "second_offset": "0x00f00000",
+  "tags_offset": "0x00000100",
   "kernel_size": "TODO",
   "kernel_addr": "TODO",
   "ramdisk_size": "TODO",
   "ramdisk_addr": "TODO",
-  "cmdline": "TODO"
+  "cmdline": "androidboot.hardware=qcom msm_rtb.filter=0x237 ehci-hcd.park=3 lpm_levels.sleep_disabled=1 androidboot.bootdevice=7824900.sdhci earlycon=msm_hsl_uart,0x78af000 androidboot.usbconfigfs=true"
 }
