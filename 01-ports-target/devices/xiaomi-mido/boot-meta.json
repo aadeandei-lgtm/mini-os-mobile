@@ -1,0 +1,15 @@
+{
+  "_note": "SKELETON mido -- isi dari header boot.img STOCK Redmi Note 4X (jangan ditebak).",
+  "header_version": "TODO",
+  "page_size": "TODO",
+  "base": "TODO",
+  "kernel_offset": "TODO",
+  "ramdisk_offset": "TODO",
+  "second_offset": "TODO",
+  "tags_offset": "TODO",
+  "kernel_size": "TODO",
+  "kernel_addr": "TODO",
+  "ramdisk_size": "TODO",
+  "ramdisk_addr": "TODO",
+  "cmdline": "TODO"
+}

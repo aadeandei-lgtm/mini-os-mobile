@@ -1,0 +1,15 @@
+{
+  "device": "TODO brand-codename",
+  "rom_source": "TODO nama ROM / URL resmi / versi build",
+  "notes": "Manifest opsional untuk mencatat asal & integritas blob di vendor-blobs/. Jangan simpan file biner besar atau data pribadi di repo.",
+  "overlays": {
+    "gpu-overlay": [
+      {
+        "path": "lib64/egl/libEGL_TODO.so",
+        "sha256": "TODO"
+      }
+    ],
+    "codec-overlay": []
+  },
+  "firmware": []
+}

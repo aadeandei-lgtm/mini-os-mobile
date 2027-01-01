@@ -1,0 +1,40 @@
+# Profil Xiaomi Redmi Note 4X (mido, Snapdragon 625 / MSM8953, Adreno 506).
+#
+# STATUS: SKELETON. Nilai bertanda TODO WAJIB dibaca dari HP asli
+# (adb shell ...) atau boot.img stock -- JANGAN ditebak.
+# Semua kunci mengikuti 04-mini-os/crates/os-hal/src/device.rs.
+
+# --- Pengenal ---
+name = "Xiaomi Redmi Note 4X"
+compatible = "TODO"                  # adb shell cat /proc/device-tree/compatible
+usb_serial = "rustos-mido"
+
+# --- Layar & GPU ---
+ui_width = 540                       # 1080x1920 @ 2x -> kanvas logis 540x960
+egl = "adreno"                       # Adreno 506 (msm8953)
+gpu_nodes = "kgsl-3d0 ion ashmem fb0"
+gpu_props = "vendor.gralloc.disable_ubwc=1 debug.gralloc.gfx_ubwc_disable=1 debug.gralloc.enable_fb_ubwc=0"
+ui_pipe = 16                         # MDP5 pipe UI -- verifikasi dari dmesg mdss
+app_pipe = 1
+gpu_sysfs = "/sys/class/kgsl/kgsl-3d0"
+gpu_governors = "msm-adreno-tz simple_ondemand"
+
+# --- Memori & CPU ---
+android_ram_cap_mb = 0               # tanpa batas; mido 3/4 GB RAM
+zram_mb = 1536
+app_cores = "4-7"                    # 4x A53 besar; verifikasi nproc
+
+# --- Penyimpanan, Firmware & Wi-Fi ---
+userdata = "/dev/block/bootdevice/by-name/userdata"
+sdcard = "/dev/block/mmcblk1p1"
+storage = "mmcblk0 mmcblk1"
+firmware = "TODO"                    # modem/dsp/persist -- isi saat baca dari stock
+sys_nodes = "kgsl/kgsl-3d0 wcnss/wcnss_wlan wcnss/wcnss_ctrl"
+wifi_driver = "wcnss"
+display_backend = "mdp"              # mido MSM8953 pakai MDP5 (verifikasi)
+audio_hal = "msm8953"
+modem_driver = "qcom-qmi"
+bt_driver = "wcnss"
+camera_backend = "v4l2"
+sensor_axis = "portrait"
+features = ""
