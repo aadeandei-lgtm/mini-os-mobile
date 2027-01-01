@@ -1,0 +1,92 @@
+name: Build Mini OS for HG680P (Amlogic S905X) + boot.img
+
+# Build dari aadeandei-lgtm/mini-os-mobile untuk STB FiberHome HG680P (S905X/GXL):
+#   - os-init aarch64-unknown-linux-musl
+#   - initramfs Mini OS + device.toml HG680P
+#   - boot.img (header v0, page 2048) berisi kernel amlogic GXL dari release
+# Hasil hanya artefak; flashing ke box manual (SD card / U-Boot).
+#
+# Kernel amlogic diambil dari release `kernel-amlogic-gxl-<versi>` di repo ini
+# (Image amlogic + appended dtb meson-gxl-s905x-p212), dibangun dari
+# postmarketos-amlogic 6.12 (lihat artifact pmOS HG680P).
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_tag:
+        description: "Release tag asset kernel amlogic GXL"
+        required: true
+        default: "kernel-amlogic-gxl-2027.01"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: aadeandei-lgtm/mini-os-mobile
+          ref: main
+
+      - name: Install Rust + target aarch64 musl
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+
+      - name: Install host deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-aarch64-linux-gnu musl-tools cpio gzip python3
+
+      - name: Build os-init (aarch64 musl, release)
+        run: |
+          cd 04-mini-os
+          printf '[toolchain]\nchannel = "stable"\n' > rust-toolchain.toml
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER=aarch64-linux-gnu-gcc \
+            cargo build --release -j 4 --target aarch64-unknown-linux-musl -p os-init
+          ls -la target/aarch64-unknown-linux-musl/release/os-init
+
+      - name: Pack initramfs + boot.img (HG680P)
+        run: |
+          set -e
+          cd 04-mini-os
+          INIT=target/aarch64-unknown-linux-musl/release/os-init
+          STAGE=$RUNNER_TEMP/stage-hg
+          rm -rf "$STAGE"; mkdir -p "$STAGE/etc"
+          cp "$INIT" "$STAGE/init"
+          cp ../01-ports-target/devices/fiberhome-hg680p/device.toml "$STAGE/etc/device.toml"
+          python3 tools/pack-initramfs.py "$STAGE" "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
+
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/kernel-Image" \
+            "https://github.com/aadeandei-lgtm/mini-os-mobile/releases/download/${{ inputs.kernel_tag }}/kernel-Image.gz-dtb"
+          stat -c '%s bytes kernel' "$RUNNER_TEMP/kernel-Image"
+
+          cat > "$RUNNER_TEMP/meta-hg.json" <<'EOF'
+          {
+            "header_version": 0,
+            "os_version": 0,
+            "page_size": 2048,
+            "kernel_addr": "0x01080000",
+            "ramdisk_addr": "0x13000000",
+            "second_addr": "0x13000000",
+            "tags_addr": "0x00000100",
+            "name": "",
+            "cmdline": "console=ttyAML0,115200n8 no_console_suspend plymouth.enable=0",
+            "extra_cmdline": ""
+          }
+          EOF
+          python3 ../01-ports-target/tools/bootimg_tool.py pack \
+            "$RUNNER_TEMP/meta-hg.json" "$RUNNER_TEMP/kernel-Image" \
+            "$RUNNER_TEMP/initramfs-hg680p.cpio.gz" "$RUNNER_TEMP/boot-hg680p.img"
+          ls -la "$RUNNER_TEMP/boot-hg680p.img"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mini-os-hg680p-${{ github.run_id }}
+          path: |
+            04-mini-os/target/aarch64-unknown-linux-musl/release/os-init
+            ${{ runner.temp }}/initramfs-hg680p.cpio.gz
+            ${{ runner.temp }}/boot-hg680p.img
+          if-no-files-found: warn
+          retention-days: 14
