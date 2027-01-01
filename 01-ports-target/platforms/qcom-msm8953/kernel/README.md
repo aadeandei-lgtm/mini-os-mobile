@@ -25,6 +25,20 @@ grep -E '^CONFIG_ARCH_MSM8953=' config        # harus =y
 grep -E '^CONFIG_ANDROID_BINDERFS=|^CONFIG_ASHMEM=' config
 ```
 
+
+## Hasil build (sandbox ssh10, 2027-01-01)
+`kernel-Image.gz-dtb` = 13.088.371 byte, sha256 `81efe9a9479fd322563d763e650a040a1ca4174eaf6deaad3168b087245138d8`.
+Tersimpan lokal: `/opt/data/cache/scratch/minios-artifacts/kernel-mido-Image.gz-dtb`.
+
+Perbaikan yang diperlukan saat build dengan toolchain modern (kernel 4.9 lama):
+- GCC: `KCFLAGS="-fcommon -Wno-error"` (kernel lama belum siap `-fno-common`)
+- `drivers/media/platform/msm/camera_v2/isp/msm_isp.h`: tambah `dual_cam_drop` & `dual_cam_drop_detected` di `struct isp_proc` (upstream sendiri tidak kompil di GCC modern)
+- `include/linux/sde_rsc.h`: dua fungsi inline jadi `static inline` (multiple definition)
+- `techpack/audio` dilewati (`drivers-y` tanpa `techpack/`) - techpack audio tidak kompil di compiler modern
+- `drivers/gpu/drm/msm/sde/sde_trace.h`: rename `tracing_mark_write` -> `sde_tracing_mark_write` (bentrok dengan MDSS)
+- config: `CONFIG_BACKLIGHT_CLASS_DEVICE=y`, `CONFIG_DRM_SDE_RSC=y`
+- DTB mido: `msm8953-mtp.dtb` (appended dtb, Image.gz-dtb)
+
 ## Catatan
 - mido memakai **appended DTB** (Image.gz + dtb) seperti Redmi 3S, bukan FIT image.
 - mido bootloader (fastboot Xiaomi) butuh `boot.img` sesuai `boot-meta.json` -- isi dulu file itu dari stock.
