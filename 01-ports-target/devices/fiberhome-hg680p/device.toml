@@ -6,7 +6,7 @@
 
 # --- Pengenal ---
 name = "FiberHome HG680P"
-compatible = "amlogic,meson-gxl-s905x-p212 amlogic,meson-gxl"  # cek: /proc/device-tree/compatible
+compatible = "amlogic,meson-gxl"  # cek: /proc/device-tree/compatible
 usb_serial = "rustos-hg680p"
 
 # --- Layar & GPU ---
