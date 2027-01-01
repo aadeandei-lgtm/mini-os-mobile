@@ -79,9 +79,11 @@ jobs:
           if [ -n "${KERNEL_IMG:-}" ] && [ -f "$KERNEL_IMG" ]; then
             KERNEL="$KERNEL_IMG"
           else
-            # tanpa kernel baru: pakai kernel mido yang sudah ada (artefak lokal/rilis)
-            echo "::warning::kernel tidak dibangun di run ini - boot.img tidak lengkap tanpa kernel"
-            KERNEL=""
+            # tanpa build kernel: ambil kernel mido dari release (asset)
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/kernel-Image.gz-dtb" \
+              "https://github.com/aadeandei-lgtm/mini-os-mobile/releases/download/kernel-mido-2027.01/kernel-Image.gz-dtb"
+            KERNEL="$RUNNER_TEMP/kernel-Image.gz-dtb"
+            echo "kernel dari release: $(stat -c%s "$KERNEL") bytes"
           fi
 
           if [ -n "$KERNEL" ]; then
