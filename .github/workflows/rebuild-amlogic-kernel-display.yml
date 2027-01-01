@@ -62,7 +62,7 @@ jobs:
           set -e
           cd "$RUNNER_TEMP/k"
           # clone sumber Linux resmi 6.12 (versi kernel pmOS HG680P) lalu terapkan config GXL
-          git clone -q --depth 1 -b linux-6.12.y https://github.com/torvalds/linux.git src
+          git clone -q --depth 1 -b linux-6.12.y https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git src
           cd src
           cp ../config-gxl .config
           make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig > /dev/null
