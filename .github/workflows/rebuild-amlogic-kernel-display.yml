@@ -1,0 +1,84 @@
+name: Rebuild amlogic kernel (HG680P) with display built-in
+
+# Rebuild kernel pmOS amlogic GXL dengan display Meson di-BUILT-IN (=y), supaya
+# /dev/fb0 dan /dev/dri/card0 muncul tanpa memuat modul, lalu publish Image.gz-dtb.
+#
+# Sumber: ophub/kernel (kernel package armbian) -> build dari sumber Linux.
+# Jika paket tidak menyediakan sumber, workflow akan gagal dengan pesan jelas
+# dan langkah berikutnya adalah memakai config yang sama di armbian/build.
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_version:
+        description: "Versi kernel amlogic GXL (kosong = stable terbaru)"
+        required: false
+        default: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential bc bison flex libelf-dev libssl-dev \
+            gcc-aarch64-linux-gnu cpio xz-utils wget git zstd
+
+      - name: Fetch amlogic kernel source (ophub/kernel)
+        run: |
+          set -e
+          mkdir -p "$RUNNER_TEMP/k"
+          # ophub/kernel menyimpan paket kernel siap-pakai + config; sumber dibangun
+          # lewat skrip compile-kernel dari ophub/amlogic-s9xxx-armbian.
+          git clone -q --depth 1 https://github.com/ophub/amlogic-s9xxx-armbian.git "$RUNNER_TEMP/ophub"
+          ls "$RUNNER_TEMP/ophub/compile-kernel" 2>/dev/null || ls "$RUNNER_TEMP/ophub" | head -20
+          grep -rn "kernel_repo\|KERNEL_REPO" "$RUNNER_TEMP/ophub/compile-kernel"/* 2>/dev/null | head -5
+
+      - name: Prepare GXL config with display built-in
+        run: |
+          set -e
+          # config kernel GXL kita (dari artifact pmOS HG680P) sudah tersimpan di repo mido-minios
+          # sebagai docs/kernel-amlogic-gxl.config; sesuaikan:
+          if [ -f docs/kernel-amlogic-gxl.config ]; then
+            cp docs/kernel-amlogic-gxl.config "$RUNNER_TEMP/k/config-gxl"
+          else
+            curl -fsSL -o "$RUNNER_TEMP/k/config-gxl" \
+              "https://raw.githubusercontent.com/aadeandei-lgtm/mido-minios/main/hg680p-kconfig.txt" || {
+                echo "::error::config kernel GXL tidak ditemukan"; exit 1; }
+          fi
+          sed -i -e 's/^CONFIG_DRM_MESON=m/CONFIG_DRM_MESON=y/' \
+                 -e 's/^CONFIG_DRM_MESON_DW_HDMI=m/CONFIG_DRM_MESON_DW_HDMI=y/' \
+                 -e 's/^CONFIG_DRM_MESON_DW_MIPI_DSI=m/CONFIG_DRM_MESON_DW_MIPI_DSI=y/' \
+                 -e 's/^CONFIG_DRM_KMS_HELPER=m/CONFIG_DRM_KMS_HELPER=y/' \
+                 -e 's/^CONFIG_DRM_DW_HDMI=m/CONFIG_DRM_DW_HDMI=y/' \
+                 -e 's/^CONFIG_DRM_DW_HDMI_CEC=m/CONFIG_DRM_DW_HDMI_CEC=y/' \
+                 -e 's/^CONFIG_DRM_FBDEV_EMULATION=y/CONFIG_DRM_FBDEV_EMULATION=y/' \
+                 -e 's/^CONFIG_PINCTRL_MESON_GXL=y/CONFIG_PINCTRL_MESON_GXL=y/' \
+                 "$RUNNER_TEMP/k/config-gxl"
+          grep -E '^CONFIG_(DRM_MESON|DRM_KMS_HELPER|DRM_DW_HDMI)' "$RUNNER_TEMP/k/config-gxl"
+
+      - name: Build kernel + dtbs
+        run: |
+          set -e
+          cd "$RUNNER_TEMP/k"
+          # clone sumber Linux resmi 6.12 (versi kernel pmOS HG680P) lalu terapkan config GXL
+          git clone -q --depth 1 -b linux-6.12.y https://github.com/torvalds/linux.git src
+          cd src
+          cp ../config-gxl .config
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig > /dev/null
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j"$(nproc)" Image.gz modules dtbs > ../build.log 2>&1 || { tail -60 ../build.log; exit 1; }
+          cat arch/arm64/boot/Image.gz arch/arm64/boot/dts/amlogic/meson-gxl-s905x-p212.dtb > ../kernel-Image.gz-dtb
+          ls -la ../kernel-Image.gz-dtb
+          sha256sum ../kernel-Image.gz-dtb
+
+      - name: Upload kernel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-amlogic-gxl-display-${{ github.run_id }}
+          path: ${{ runner.temp }}/k/kernel-Image.gz-dtb
+          if-no-files-found: error
+          retention-days: 14
