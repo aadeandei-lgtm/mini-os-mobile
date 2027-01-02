@@ -55,7 +55,7 @@ jobs:
         run: |
           set -e
           # image dasar pmOS HG680P (single full disk) yang sudah di-release
-          BASE_URL="https://github.com/aadeandei-lgtm/mido-minios/releases/download/hg680p-base-2026.12/hg680p-minios.img.gz"
+          BASE_URL="https://github.com/aadeandei-lgtm/mini-os-mobile/releases/download/hg680p-base-2026.12/hg680p-minios.img.gz"
           if ! curl -fsSL --retry 2 -o "$RUNNER_TEMP/base.img.gz" "$BASE_URL"; then
             echo "::error::image dasar HG680P tidak tersedia di $BASE_URL (upload hg680p-minios.img.gz ke release hg680p-base-2026.12)"
             exit 1
