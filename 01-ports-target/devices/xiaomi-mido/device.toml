@@ -6,32 +6,41 @@
 
 # --- Pengenal ---
 name = "Xiaomi Redmi Note 4X"
-compatible = "xiaomi,mido-s8850 qcom,msm8953"  # dari kernel mido/LineageOS; verifikasi /proc/device-tree/compatible
+compatible = "xiaomi,mido-s8850 qcom,msm8953"
+# dari kernel mido/LineageOS; verifikasi /proc/device-tree/compatible
 usb_serial = "rustos-mido"
 
 # --- Layar & GPU ---
-ui_width = 540                       # panel 1080x1920, density xxhdpi (480) -> kanvas logis 540x960
-egl = "adreno"                       # Adreno 506 (msm8953)
-gpu_nodes = "kgsl-3d0 ion fb0"        # ashmem tidak ada di kernel modern -> /dev/ashmem tidak perlu
+ui_width = 540
+# panel 1080x1920, density xxhdpi (480) -> kanvas logis 540x960
+egl = "adreno"
+# Adreno 506 (msm8953)
+gpu_nodes = "kgsl-3d0 ion fb0"
+# ashmem tidak ada di kernel modern -> /dev/ashmem tidak perlu
 gpu_props = "vendor.gralloc.disable_ubwc=1 debug.gralloc.gfx_ubwc_disable=1 debug.gralloc.enable_fb_ubwc=0"
-ui_pipe = 16                         # MDP5 pipe UI -- verifikasi dari dmesg mdss
+ui_pipe = 16
+# MDP5 pipe UI -- verifikasi dari dmesg mdss
 app_pipe = 1
 gpu_sysfs = "/sys/class/kgsl/kgsl-3d0"
 gpu_governors = "msm-adreno-tz simple_ondemand"
 
 # --- Memori & CPU ---
-android_ram_cap_mb = 0               # tanpa batas; mido 3/4 GB RAM
+android_ram_cap_mb = 0
+# tanpa batas; mido 3/4 GB RAM
 zram_mb = 1536
-app_cores = "4-7"                    # 8x Cortex-A53 (tidak ada big/little); verifikasi nproc
+app_cores = "4-7"
+# 8x Cortex-A53 (tidak ada big/little); verifikasi nproc
 
 # --- Penyimpanan, Firmware & Wi-Fi ---
 userdata = "/dev/block/bootdevice/by-name/userdata"
 sdcard = "/dev/block/mmcblk1p1"
 storage = "mmcblk0 mmcblk1"
-firmware = "TODO"                    # modem/dsp/persist -- isi saat baca dari stock
+firmware = "TODO"
+# modem/dsp/persist -- isi saat baca dari stock
 sys_nodes = "kgsl/kgsl-3d0 wcnss/wcnss_wlan wcnss/wcnss_ctrl"
 wifi_driver = "wcnss"
-display_backend = "mdp"              # mido MSM8953 pakai MDP5 (verifikasi)
+display_backend = "mdp"
+# mido MSM8953 pakai MDP5 (verifikasi)
 audio_hal = "msm8953"
 modem_driver = "qcom-qmi"
 bt_driver = "wcnss"

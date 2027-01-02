@@ -3,37 +3,38 @@
 # STATUS: compatible diambil dari DTB asli box
 # (meson-gxl-s905x-fiberhome-hg680p.dtb). Nilai lain dari build pmOS HG680P
 # (kernel amlogic 6.12, artefak /opt/data/cache/scratch/hg680p-build-52355607137).
-# Verifikasi ulang dari /proc dan /sys di box untuk nilai yang ditandai (cek).
+#
+# PENTING: parser device.toml TIDAK membuang komentar inline setelah nilai.
+# Jangan menulis "# ..." di baris yang sama dengan kunci = nilai.
 
 # --- Pengenal ---
 name = "FiberHome HG680P"
-# DTB: fiberhome,hg680p amlogic,s905x amlogic,meson-gxl
 compatible = "fiberhome,hg680p amlogic,s905x amlogic,meson-gxl"
 usb_serial = "rustos-hg680p"
 
 # --- Layar & GPU ---
-ui_width = 960                       # HDMI 1920x1080 -> kanvas logis 960x540
-egl = "mali"                         # Mali-450 MP3 (meson GXL)
+ui_width = 960
+egl = "mali"
 gpu_nodes = "fb0 mali0"
 gpu_props = ""
 ui_pipe = 16
 app_pipe = 1
-gpu_sysfs = "/sys/class/misc/mali0/device"  # cek: ls /sys/class/misc
+gpu_sysfs = "/sys/class/misc/mali0/device"
 gpu_governors = "simple_ondemand performance"
 
 # --- Memori & CPU ---
-android_ram_cap_mb = 0               # 2 GB RAM; 0 = tanpa batas
+android_ram_cap_mb = 0
 zram_mb = 1024
-app_cores = "0-3"                    # 4x Cortex-A53
+app_cores = "0-3"
 
 # --- Penyimpanan, Firmware & Wi-Fi ---
 userdata = "/dev/mmcblk2p6"
 sdcard = "/dev/mmcblk1p2"
 storage = "mmcblk2 mmcblk1"
-firmware = "TODO"
+firmware = ""
 sys_nodes = "fb0 mali0"
-wifi_driver = "generic"              # rtl8822bs (cek: lsusb / dmesg)
-display_backend = "hwc"             # DRM/KMS meson (bukan MDP5 Qualcomm)
+wifi_driver = "generic"
+display_backend = "hwc"
 audio_hal = "default"
 modem_driver = "none"
 bt_driver = "none"
