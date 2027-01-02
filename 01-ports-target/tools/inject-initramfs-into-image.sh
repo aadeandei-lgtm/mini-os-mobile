@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Ganti file /initramfs di partisi boot FAT32 sebuah image disk (tanpa root, pakai mtools).
-# usage: inject-initramfs-into-image.sh <image.img> <initramfs-baru>
+# Ganti satu file di partisi boot FAT32 sebuah image disk (tanpa root, pakai mtools).
+# usage: inject-initramfs-into-image.sh <image.img> <file-baru> [nama-di-image]
+#   default nama-di-image = initramfs
 set -euo pipefail
-IMG="$1"; NEW="$2"
-[ -f "$IMG" ] && [ -f "$NEW" ] || { echo "usage: $0 <image> <initramfs>" >&2; exit 2; }
+IMG="$1"; NEW="$2"; TARGET="${3:-initramfs}"
+[ -f "$IMG" ] && [ -f "$NEW" ] || { echo "usage: $0 <image> <file-baru> [nama-di-image]" >&2; exit 2; }
 
 # offset partisi pertama dari MBR
 PART_OFF=$(python3 - "$IMG" <<'PY'
@@ -14,7 +15,7 @@ lba = struct.unpack_from('<I', mbr[446 + 8:446 + 12])[0]
 print(lba * 512)
 PY
 )
-echo "boot partition offset: $PART_OFF byte"
+echo "boot partition offset: $PART_OFF byte (target: $TARGET)"
 
 command -v mdir >/dev/null && command -v mcopy >/dev/null || {
   echo "ERROR: butuh mtools (mdir/mcopy)" >&2; exit 1; }
@@ -25,16 +26,16 @@ mdir -i "$IMG$DEVSZ" :: | head -40 || true
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-if mdir -i "$IMG$DEVSZ" ::initramfs >/dev/null 2>&1; then
-  mcopy -i "$IMG$DEVSZ" ::initramfs "$TMP/initramfs.orig"
-  echo "backup initramfs lama: $(stat -c%s "$TMP/initramfs.orig") byte"
+if mdir -i "$IMG$DEVSZ" "::$TARGET" >/dev/null 2>&1; then
+  mcopy -i "$IMG$DEVSZ" "::$TARGET" "$TMP/orig"
+  echo "backup $TARGET lama: $(stat -c%s "$TMP/orig") byte"
 fi
 
-mcopy -o -i "$IMG$DEVSZ" "$NEW" ::initramfs
-mcopy -i "$IMG$DEVSZ" ::initramfs "$TMP/initramfs.baru"
+mcopy -o -i "$IMG$DEVSZ" "$NEW" "::$TARGET"
+mcopy -i "$IMG$DEVSZ" "::$TARGET" "$TMP/baru"
 
 echo "--- verifikasi ---"
-sha256sum "$NEW" "$TMP/initramfs.baru"
-[ "$(sha256sum "$NEW" | cut -d' ' -f1)" = "$(sha256sum "$TMP/initramfs.baru" | cut -d' ' -f1)" ] \
-  && echo "OK: initramfs di image = file baru" \
-  || { echo "ERROR: initramfs di image berbeda" >&2; exit 1; }
+sha256sum "$NEW" "$TMP/baru"
+[ "$(sha256sum "$NEW" | cut -d' ' -f1)" = "$(sha256sum "$TMP/baru" | cut -d' ' -f1)" ] \
+  && echo "OK: $TARGET di image = file baru" \
+  || { echo "ERROR: $TARGET di image berbeda" >&2; exit 1; }

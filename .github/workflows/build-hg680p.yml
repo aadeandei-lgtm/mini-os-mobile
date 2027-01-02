@@ -51,7 +51,19 @@ jobs:
           python3 tools/pack-initramfs.py "$STAGE" "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
           ls -la "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
 
-      - name: Base image MicroSD (HG680P) + ganti initramfs
+      - name: Ambil kernel display built-in + jadikan uImage
+        run: |
+          set -e
+          KURL="https://github.com/aadeandei-lgtm/mini-os-mobile/releases/download/kernel-amlogic-gxl-2027.01/kernel-Image.gz-dtb"
+          curl -fsSL --retry 2 -o "$RUNNER_TEMP/Image.gz-dtb" "$KURL"
+          ls -la "$RUNNER_TEMP/Image.gz-dtb"
+          sudo apt-get install -y -qq u-boot-tools
+          # uImage yang dipakai U-Boot HG680P: kernel Image.gz-dtb + load addr pmOS amlogic
+          mkimage -A arm64 -O linux -T kernel -C gzip -a 0x1080000 -e 0x1080000 \
+            -n "MiniOS-HG680P" -d "$RUNNER_TEMP/Image.gz-dtb" "$RUNNER_TEMP/uImage-display"
+          ls -la "$RUNNER_TEMP/uImage-display"
+
+      - name: Base image MicroSD (HG680P) + ganti initramfs + kernel
         run: |
           set -e
           # image dasar pmOS HG680P (single full disk) yang sudah di-release
@@ -65,6 +77,8 @@ jobs:
           ls -la "$BASE"
           sudo apt-get install -y -qq mtools
           bash 01-ports-target/tools/inject-initramfs-into-image.sh "$BASE" "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
+          # ganti kernel boot: uImage (U-Boot pmOS/ophub memakai uImage) + vmlinuz
+          bash 01-ports-target/tools/inject-initramfs-into-image.sh "$BASE" "$RUNNER_TEMP/uImage-display" uImage
           gzip -c "$BASE" > "$RUNNER_TEMP/hg680p-minios-shell.img.gz"
           sha256sum "$BASE" | sed 's| .*|  hg680p-minios-shell.img|' > "$RUNNER_TEMP/hg680p-minios-shell.img.sha256"
           ls -la "$RUNNER_TEMP/hg680p-minios-shell.img.gz"
