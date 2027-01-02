@@ -51,6 +51,25 @@ jobs:
           python3 tools/pack-initramfs.py "$STAGE" "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
           ls -la "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
 
+      - name: Base image MicroSD (HG680P) + ganti initramfs
+        run: |
+          set -e
+          # image dasar pmOS HG680P (single full disk) yang sudah di-release
+          BASE_URL="https://github.com/aadeandei-lgtm/mido-minios/releases/download/hg680p-base-2026.12/hg680p-minios.img.gz"
+          if ! curl -fsSL --retry 2 -o "$RUNNER_TEMP/base.img.gz" "$BASE_URL"; then
+            echo "::error::image dasar HG680P tidak tersedia di $BASE_URL (upload hg680p-minios.img.gz ke release hg680p-base-2026.12)"
+            exit 1
+          fi
+          gunzip -kf "$RUNNER_TEMP/base.img.gz"
+          BASE="$RUNNER_TEMP/base.img"
+          ls -la "$BASE"
+          sudo apt-get install -y -qq mtools
+          bash 01-ports-target/tools/inject-initramfs-into-image.sh "$BASE" "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
+          gzip -c "$BASE" > "$RUNNER_TEMP/hg680p-minios-shell.img.gz"
+          sha256sum "$BASE" | sed 's| .*|  hg680p-minios-shell.img|' > "$RUNNER_TEMP/hg680p-minios-shell.img.sha256"
+          ls -la "$RUNNER_TEMP/hg680p-minios-shell.img.gz"
+          cat "$RUNNER_TEMP/hg680p-minios-shell.img.sha256"
+
       - name: Tulis catatan pemasangan
         run: |
           cat > "$RUNNER_TEMP/HG680P-MINIOS.txt" <<'EOF'
@@ -74,6 +93,8 @@ jobs:
           path: |
             04-mini-os/target/aarch64-unknown-linux-musl/release/os-init
             ${{ runner.temp }}/initramfs-hg680p.cpio.gz
+            ${{ runner.temp }}/hg680p-minios-shell.img.gz
+            ${{ runner.temp }}/hg680p-minios-shell.img.sha256
             ${{ runner.temp }}/HG680P-MINIOS.txt
           if-no-files-found: warn
           retention-days: 14
