@@ -54,8 +54,17 @@ jobs:
                  -e 's/^CONFIG_DRM_DW_HDMI_CEC=m/CONFIG_DRM_DW_HDMI_CEC=y/' \
                  -e 's/^CONFIG_DRM_FBDEV_EMULATION=y/CONFIG_DRM_FBDEV_EMULATION=y/' \
                  -e 's/^CONFIG_PINCTRL_MESON_GXL=y/CONFIG_PINCTRL_MESON_GXL=y/' \
+                 -e 's/^CONFIG_PHY_MESON_GXL_USB2=y/CONFIG_PHY_MESON_GXL_USB2=y/' \
+                 -e 's/^CONFIG_INPUT_EVDEV=m/CONFIG_INPUT_EVDEV=y/' \
+                 -e 's/^CONFIG_INPUT_MOUSEDEV=m/CONFIG_INPUT_MOUSEDEV=y/' \
+                 -e 's/^CONFIG_HID_GENERIC=m/CONFIG_HID_GENERIC=y/' \
                  "$RUNNER_TEMP/k/config-gxl"
-          grep -E '^CONFIG_(DRM_MESON|DRM_KMS_HELPER|DRM_DW_HDMI)' "$RUNNER_TEMP/k/config-gxl"
+          # pastikan evdev/hid/input ada (kalau baris belum ada, tambahkan)
+          for opt in CONFIG_INPUT_EVDEV=y CONFIG_INPUT_KEYBOARD=y CONFIG_INPUT_MOUSE=y \
+                     CONFIG_HID=y CONFIG_HID_GENERIC=y CONFIG_USB_HID=y CONFIG_HIDRAW=y; do
+            grep -q "^${opt%%=*}=" "$RUNNER_TEMP/k/config-gxl" || echo "$opt" >> "$RUNNER_TEMP/k/config-gxl"
+          done
+          grep -E '^CONFIG_(DRM_MESON|DRM_KMS_HELPER|DRM_DW_HDMI|INPUT_EVDEV|HID_GENERIC)' "$RUNNER_TEMP/k/config-gxl"
 
       - name: Build kernel + dtbs
         run: |
