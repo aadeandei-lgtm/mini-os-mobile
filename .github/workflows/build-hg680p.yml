@@ -51,10 +51,10 @@ jobs:
           python3 tools/pack-initramfs.py "$STAGE" "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
           ls -la "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
 
-      - name: Ambil kernel display built-in (Image ARM64, tanpa DTB)
+      - name: Ambil kernel display+input built-in (Image ARM64, tanpa DTB)
         run: |
           set -e
-          KURL="https://github.com/aadeandei-lgtm/mini-os-mobile/releases/download/kernel-amlogic-gxl-2027.01/kernel-Image.gz-dtb"
+          KURL="https://github.com/aadeandei-lgtm/mini-os-mobile/releases/download/kernel-amlogic-gxl-2027.01/kernel-Image-input.gz-dtb"
           curl -fsSL --retry 2 -o "$RUNNER_TEMP/Image.gz-dtb" "$KURL"
           ls -la "$RUNNER_TEMP/Image.gz-dtb"
           # U-Boot memuat /vmlinuz sebagai Image ARM64 MENTAH (bukan uImage/gzip),
