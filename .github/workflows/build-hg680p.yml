@@ -51,17 +51,23 @@ jobs:
           python3 tools/pack-initramfs.py "$STAGE" "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
           ls -la "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
 
-      - name: Ambil kernel display built-in + jadikan uImage
+      - name: Ambil kernel display built-in (Image ARM64, tanpa DTB)
         run: |
           set -e
           KURL="https://github.com/aadeandei-lgtm/mini-os-mobile/releases/download/kernel-amlogic-gxl-2027.01/kernel-Image.gz-dtb"
           curl -fsSL --retry 2 -o "$RUNNER_TEMP/Image.gz-dtb" "$KURL"
           ls -la "$RUNNER_TEMP/Image.gz-dtb"
-          sudo apt-get install -y -qq u-boot-tools
-          # uImage yang dipakai U-Boot HG680P: kernel Image.gz-dtb + load addr pmOS amlogic
-          mkimage -A arm64 -O linux -T kernel -C gzip -a 0x1080000 -e 0x1080000 \
-            -n "MiniOS-HG680P" -d "$RUNNER_TEMP/Image.gz-dtb" "$RUNNER_TEMP/uImage-display"
-          ls -la "$RUNNER_TEMP/uImage-display"
+          # U-Boot memuat /vmlinuz sebagai Image ARM64 MENTAH (bukan uImage/gzip),
+          # dan DTB diambil terpisah dari /meson-*.dtb. Jadi buang DTB appended.
+          python3 - "$RUNNER_TEMP/Image.gz-dtb" "$RUNNER_TEMP/vmlinuz-display" <<'PY'
+          import sys, zlib
+          d = open(sys.argv[1], 'rb').read()
+          img = zlib.decompressobj(16 + zlib.MAX_WBITS).decompress(d)
+          assert img[:2] == b'MZ' and img[56:60] == b'ARMd', "bukan Image ARM64"
+          open(sys.argv[2], 'wb').write(img)
+          print(f"Image ARM64: {len(img)} byte (DTB appended dibuang)")
+          PY
+          ls -la "$RUNNER_TEMP/vmlinuz-display"
 
       - name: Base image MicroSD (HG680P) + ganti initramfs + kernel
         run: |
@@ -77,8 +83,8 @@ jobs:
           ls -la "$BASE"
           sudo apt-get install -y -qq mtools
           bash 01-ports-target/tools/inject-initramfs-into-image.sh "$BASE" "$RUNNER_TEMP/initramfs-hg680p.cpio.gz"
-          # ganti kernel boot: uImage (U-Boot pmOS/ophub memakai uImage) + vmlinuz
-          bash 01-ports-target/tools/inject-initramfs-into-image.sh "$BASE" "$RUNNER_TEMP/uImage-display" uImage
+          # U-Boot memuat /vmlinuz (Image ARM64 mentah) - ganti itu, bukan uImage.
+          bash 01-ports-target/tools/inject-initramfs-into-image.sh "$BASE" "$RUNNER_TEMP/vmlinuz-display" vmlinuz
           gzip -c "$BASE" > "$RUNNER_TEMP/hg680p-minios-shell.img.gz"
           sha256sum "$BASE" | sed 's| .*|  hg680p-minios-shell.img|' > "$RUNNER_TEMP/hg680p-minios-shell.img.sha256"
           ls -la "$RUNNER_TEMP/hg680p-minios-shell.img.gz"

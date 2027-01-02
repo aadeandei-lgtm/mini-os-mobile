@@ -39,3 +39,13 @@ sha256sum "$NEW" "$TMP/baru"
 [ "$(sha256sum "$NEW" | cut -d' ' -f1)" = "$(sha256sum "$TMP/baru" | cut -d' ' -f1)" ] \
   && echo "OK: $TARGET di image = file baru" \
   || { echo "ERROR: $TARGET di image berbeda" >&2; exit 1; }
+
+# verifikasi tambahan untuk kernel: harus Image ARM64 (MZ + ARMd di offset 56)
+if [ "$TARGET" = "vmlinuz" ]; then
+  python3 - "$TMP/baru" <<'PY'
+import sys
+d = open(sys.argv[1], 'rb').read(60)
+assert d[:2] == b'MZ' and d[56:60] == b'ARMd', "header Image ARM64 tidak valid"
+print("OK: vmlinuz = Image ARM64")
+PY
+fi
