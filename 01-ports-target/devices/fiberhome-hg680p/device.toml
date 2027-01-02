@@ -1,12 +1,14 @@
 # Profil FiberHome HG680P (Amlogic S905X / GXL, 2 GB RAM) untuk uji Mini OS.
 #
-# STATUS: nilai hardware terbaca dari build pmOS HG680P (kernel amlogic 6.12,
-# artefak /opt/data/cache/scratch/hg680p-build-52355607137). Verifikasi ulang
-# dari /proc dan /sys di box untuk nilai yang ditandai (cek).
+# STATUS: compatible diambil dari DTB asli box
+# (meson-gxl-s905x-fiberhome-hg680p.dtb). Nilai lain dari build pmOS HG680P
+# (kernel amlogic 6.12, artefak /opt/data/cache/scratch/hg680p-build-52355607137).
+# Verifikasi ulang dari /proc dan /sys di box untuk nilai yang ditandai (cek).
 
 # --- Pengenal ---
 name = "FiberHome HG680P"
-compatible = "amlogic,meson-gxl"  # cek: /proc/device-tree/compatible
+# DTB: fiberhome,hg680p amlogic,s905x amlogic,meson-gxl
+compatible = "fiberhome,hg680p amlogic,s905x amlogic,meson-gxl"
 usb_serial = "rustos-hg680p"
 
 # --- Layar & GPU ---
