@@ -26,6 +26,8 @@ pub struct Input {
     width: i32,
     nav_y: i32,
     last_touch_boost: Instant,
+    /// Kursor virtual yang digerakkan panah keyboard fisik.
+    kbd_cursor: (i32, i32),
 }
 
 impl Input {
@@ -57,6 +59,7 @@ impl Input {
             width: width as i32,
             nav_y,
             last_touch_boost: Instant::now() - Duration::from_secs(10),
+            kbd_cursor: ((width / 2) as i32, (height / 2) as i32),
         })
     }
 
@@ -113,6 +116,33 @@ impl Input {
                 PointerEvent::HomeKey => {
                     os.handle_event(UiPointerEvent::Down { x: self.width / 2, y: self.nav_y + 30 });
                     UiPointerEvent::Up { x: self.width / 2, y: self.nav_y + 30 }
+                }
+                // Keyboard fisik lewat USB (HG680P dsb): panah menggerakkan kursor
+                // virtual, Enter = tekan di kursor, Escape = tombol Home.
+                PointerEvent::Key { code, pressed } if pressed => {
+                    let (mut x, mut y) = self.kbd_cursor;
+                    let step = 36;
+                    match code {
+                        103 => y -= step, // KEY_UP
+                        108 => y += step, // KEY_DOWN
+                        105 => x -= step, // KEY_LEFT
+                        106 => x += step, // KEY_RIGHT
+                        28 | 96 => {      // KEY_ENTER, KEY_KPENTER
+                            os.handle_event(UiPointerEvent::Down { x, y });
+                            UiPointerEvent::Up { x, y };
+                            continue;
+                        }
+                        1 => {            // KEY_ESC -> Home
+                            os.handle_event(UiPointerEvent::Down { x: self.width / 2, y: self.nav_y + 30 });
+                            UiPointerEvent::Up { x: self.width / 2, y: self.nav_y + 30 };
+                            continue;
+                        }
+                        _ => continue,
+                    }
+                    x = x.clamp(0, self.width - 1);
+                    y = y.clamp(0, self.nav_y.max(1) - 1);
+                    self.kbd_cursor = (x, y);
+                    UiPointerEvent::Move { x, y }
                 }
                 PointerEvent::TouchFrame
                 | PointerEvent::Scroll { .. }
